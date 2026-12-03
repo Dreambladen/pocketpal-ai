@@ -14,13 +14,18 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Create dummy env and iOS config files
+      - name: Configure offline .env and iOS config files
         run: |
-          cp -n .env.example .env || touch .env
+          cat << 'EOF' > .env
+          ENABLE_PALSHUB_INTEGRATION=false
+          ENABLE_AUTHENTICATION=false
+          ENABLE_OFFLINE_MODE=true
+          APP_URL=pocketpal://app
+          EOF
           mkdir -p ios/Config
-          touch ios/Config/Env.xcconfig
-          if [ ! -f ios/GoogleService-Info.plist ]; then
-            cat << 'EOF' > ios/GoogleService-Info.plist
+          cp .env ios/Config/Env.xcconfig
+          echo "export NODE_BINARY=$(which node)" > ios/.xcode.env.local
+          cat << 'EOF' > ios/GoogleService-Info.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
           <plist version="1.0">
@@ -42,7 +47,6 @@ jobs:
           </dict>
           </plist>
           EOF
-          fi
 
       - name: Install JS dependencies
         run: yarn install
@@ -55,11 +59,13 @@ jobs:
           xcodebuild -workspace ios/PocketPal.xcworkspace \
             -scheme PocketPal \
             -configuration Release \
-            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            DEVELOPMENT_TEAM="" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            PROVISIONING_PROFILE_SPECIFIER=""
 
       - name: Package into .ipa
         run: |
