@@ -8,6 +8,8 @@ jobs:
     env:
       CI: true
       RCT_NO_LAUNCH_PACKAGER: true
+      NODE_OPTIONS: '--max-old-space-size=4096'
+      REACT_NATIVE_MAX_WORKERS: '2'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -36,7 +38,7 @@ jobs:
 
           mkdir -p ios/Config
           cat << 'EOF' > ios/Config/Env.xcconfig
-          GOOGLE_WEB_CLIENT_ID = ://googleusercontent.com
+          GOOGLE_WEB_CLIENT_ID = https://googleusercontent.com
           REVERSED_GOOGLE_IOS_CLIENT_ID = com.googleusercontent.apps.000000000000-dummy
           EOF
 
@@ -49,14 +51,14 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
           <plist version="1.0">
           <dict>
-            <key>CLIENT_ID</key><string>://googleusercontent.com</string>
+            <key>CLIENT_ID</key><string>https://googleusercontent.com</string>
             <key>REVERSED_CLIENT_ID</key><string>com.googleusercontent.apps.000000000000-dummy</string>
             <key>API_KEY</key><string>AIzaSyDummyKeyForOfflineBuild123456</string>
             <key>GCM_SENDER_ID</key><string>000000000000</string>
             <key>PLIST_VERSION</key><string>1</string>
             <key>BUNDLE_ID</key><string>com.pocketpalai</string>
             <key>PROJECT_ID</key><string>pocketpal-dummy</string>
-            <key>STORAGE_BUCKET</key><string>://appspot.com</string>
+            <key>STORAGE_BUCKET</key><string>https://appspot.com</string>
             <key>IS_ADS_ENABLED</key><false/>
             <key>IS_ANALYTICS_ENABLED</key><false/>
             <key>IS_APPINVITE_ENABLED</key><true/>
@@ -91,6 +93,7 @@ jobs:
             GCC_OPTIMIZATION_LEVEL=s \
             GCC_PRECOMPILE_PREFIX_HEADER=YES \
             ASSETCATALOG_COMPILER_OPTIMIZATION=space \
+            DEBUG_INFORMATION_FORMAT=dwarf \
             COMPILER_INDEX_STORE_ENABLE=NO \
             DEVELOPMENT_TEAM="" \
             CODE_SIGN_IDENTITY="" \
