@@ -75,12 +75,13 @@ jobs:
       - name: Build unsigned .app
         run: |
           set -a && source .env && set +a
+          set -o pipefail
           xcodebuild \
             CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ \
             -workspace ios/PocketPal.xcworkspace \
             -scheme PocketPal \
             -configuration Release \
-            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -arch arm64 \
             -derivedDataPath build \
             GCC_OPTIMIZATION_LEVEL=s \
@@ -91,7 +92,11 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            PROVISIONING_PROFILE_SPECIFIER=""
+            PROVISIONING_PROFILE_SPECIFIER="" > xcodebuild.log 2>&1 || {
+              echo "=== XCODE ERROR LINES ==="
+              grep -E "error:|fatal error:|Undefined symbols|Command .* failed" xcodebuild.log | tail -n 25
+              exit 1
+            }
 
       - name: Package into .ipa
         run: |
