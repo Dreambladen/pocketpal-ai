@@ -5,6 +5,9 @@ on:
 jobs:
   build:
     runs-on: macos-26
+    env:
+      CI: true
+      RCT_NO_LAUNCH_PACKAGER: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -37,7 +40,9 @@ jobs:
           REVERSED_GOOGLE_IOS_CLIENT_ID = com.googleusercontent.apps.000000000000-dummy
           EOF
 
-          echo "export NODE_BINARY=$(which node)" > ios/.xcode.env.local
+          NODE_PATH=$(which node)
+          echo "export NODE_BINARY=$NODE_PATH" > ios/.xcode.env
+          echo "export NODE_BINARY=$NODE_PATH" > ios/.xcode.env.local
 
           cat << 'EOF' > ios/GoogleService-Info.plist
           <?xml version="1.0" encoding="UTF-8"?>
@@ -93,7 +98,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             PROVISIONING_PROFILE_SPECIFIER="" > xcodebuild.log 2>&1 || {
               echo "=== XCODE ERROR LINES ==="
-              grep -E "error:|fatal error:|Undefined symbols|Command .* failed" xcodebuild.log | tail -n 25
+              grep -B 12 -A 2 "PhaseScriptExecution failed" xcodebuild.log | tail -n 30
+              grep -E "error:|fatal error:|Undefined symbols" xcodebuild.log | tail -n 15
               exit 1
             }
 
