@@ -12,26 +12,40 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.21.0'
+          cache: 'yarn'
 
-      - name: Configure offline .env and iOS config files
+      - name: Install Yarn
+        run: npm install -g yarn
+
+      - name: Create .env, Env.xcconfig, and dummy GoogleService-Info.plist
         run: |
           cat << 'EOF' > .env
+          FIREBASE_FUNCTIONS_URL=https://dummy-firebase-url.com
+          SUPABASE_URL=https://supabase.co
+          SUPABASE_ANON_KEY=dummy-anon-key-for-ci-builds
+          PALSHUB_API_BASE_URL=https://dummy-palshub-api.com
+          APP_URL=pocketpal://app
           ENABLE_PALSHUB_INTEGRATION=false
           ENABLE_AUTHENTICATION=false
           ENABLE_OFFLINE_MODE=true
-          APP_URL=pocketpal://app
           EOF
+
           mkdir -p ios/Config
-          cp .env ios/Config/Env.xcconfig
+          cat << 'EOF' > ios/Config/Env.xcconfig
+          GOOGLE_WEB_CLIENT_ID = ://googleusercontent.com
+          REVERSED_GOOGLE_IOS_CLIENT_ID = com.googleusercontent.apps.000000000000-dummy
+          EOF
+
           echo "export NODE_BINARY=$(which node)" > ios/.xcode.env.local
+
           cat << 'EOF' > ios/GoogleService-Info.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
           <plist version="1.0">
           <dict>
-            <key>CLIENT_ID</key><string>dummy</string>
-            <key>REVERSED_CLIENT_ID</key><string>dummy</string>
+            <key>CLIENT_ID</key><string>://googleusercontent.com</string>
+            <key>REVERSED_CLIENT_ID</key><string>com.googleusercontent.apps.000000000000-dummy</string>
             <key>API_KEY</key><string>AIzaSyDummyKeyForOfflineBuild123456</string>
             <key>GCM_SENDER_ID</key><string>000000000000</string>
             <key>PLIST_VERSION</key><string>1</string>
@@ -49,18 +63,30 @@ jobs:
           EOF
 
       - name: Install JS dependencies
-        run: yarn install
+        run: |
+          yarn install
+          INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
 
       - name: Install CocoaPods
-        run: cd ios && pod install
+        run: |
+          set -a && source .env && set +a
+          cd ios && pod install
 
       - name: Build unsigned .app
         run: |
-          xcodebuild -workspace ios/PocketPal.xcworkspace \
+          set -a && source .env && set +a
+          xcodebuild \
+            CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ \
+            -workspace ios/PocketPal.xcworkspace \
             -scheme PocketPal \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
+            -sdk iphoneos \
+            -arch arm64 \
             -derivedDataPath build \
+            GCC_OPTIMIZATION_LEVEL=s \
+            GCC_PRECOMPILE_PREFIX_HEADER=YES \
+            ASSETCATALOG_COMPILER_OPTIMIZATION=space \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             DEVELOPMENT_TEAM="" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
@@ -71,10 +97,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/PocketPal.app Payload/
-          zip -r PocketPal-unsigned.ipa Payload
+          zip -r PocketPal-v1.25.1-unsigned.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PocketPal-IPA
-          path: PocketPal-unsigned.ipa
+          path: PocketPal-v1.25.1-unsigned.ipa
